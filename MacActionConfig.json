@@ -1,0 +1,20 @@
+{
+  "listenPort": 7,
+  "debounceMs": 1000,
+  "timeoutSec": 30,
+  "logKeepDays": 30,
+  "actions": [
+    {
+      "mac": "AA:BB:CC:DD:EE:01",
+      "action": "lock"
+    },
+    {
+      "mac": "AA:BB:CC:DD:EE:02",
+      "action": "lock"
+    },
+    {
+      "mac": "local",
+      "action": "lock"
+    }
+  ]
+}
