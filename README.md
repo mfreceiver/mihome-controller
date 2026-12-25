@@ -1,5 +1,8 @@
 # 米家 WoL 控制器（mihome-controller）
 
+[![Release](https://img.shields.io/github/v/release/mfreceiver/mihome-controller?display_name=tag&sort=semver)](https://github.com/mfreceiver/mihome-controller/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 把米家的「网络唤醒」动作当成 **米家 → 电脑** 的信号通道：Windows 电脑上常驻一个托盘小程序，收到局域网里的 WoL 魔术包后，按包里的 MAC 地址执行预设动作（默认 **锁屏**，也可以是任意 PowerShell 命令）。
 
 典型用法：在米家自动化里加一条「条件满足 → 网络唤醒」，目标 MAC 填 `AA:BB:CC:DD:EE:01`；电脑上的本程序收到这个 MAC 的唤醒包后立即锁屏。
