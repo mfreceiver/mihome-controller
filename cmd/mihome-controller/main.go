@@ -3,7 +3,7 @@
 // mihome-controller 监听局域网内的 WoL 魔术包，并按 MAC 地址执行预设动作（默认锁屏）。
 // 它是带托盘图标的 Windows 窗体程序，监听端口与规则都在界面里修改。
 //
-// 用法：mihome-controller [-config MacActionConfig.json] [-log-dir Log] [-listen 9] [-hidden] [-version]
+// 用法：mihome-controller [-config MacActionConfig.json] [-log-dir Log] [-listen 7] [-hidden] [-version]
 package main
 
 import (

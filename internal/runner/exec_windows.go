@@ -12,6 +12,9 @@ import (
 // 启动 PowerShell 等控制台程序时不会闪出黑色窗口。
 const createNoWindow = 0x08000000
 
+// shellName 是自定义命令的实际执行者，只用于日志里的脱敏摘要。
+const shellName = "PowerShell"
+
 func shellCommand(command string) (string, []string) {
 	return "powershell.exe", []string{
 		"-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden",

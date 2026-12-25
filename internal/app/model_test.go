@@ -276,6 +276,34 @@ func TestReplaceRuleReplacesInPlace(t *testing.T) {
 	}
 }
 
+// 写进日志的规则摘要：MAC 保留（日志靠它区分规则），动作只给脱敏摘要。
+func TestRuleLogText(t *testing.T) {
+	const secret = "S3cr3t-T0ken-9f8e7d6c" // gitleaks:allow 假凭据哨兵，用来断言日志里不出现它
+	cases := []struct {
+		action config.Action
+		want   string
+	}{
+		{config.Action{MAC: "AA:BB:CC:DD:EE:01", Action: "lock"}, "AA:BB:CC:DD:EE:01 => 锁屏"},
+		{config.Action{MAC: config.LocalMAC, Action: "lock"}, "local => 锁屏"},
+	}
+	for _, c := range cases {
+		if got := RuleLogText(c.action); got != c.want {
+			t.Errorf("RuleLogText(%v) = %q, want %q", c.action, got, c.want)
+		}
+	}
+	got := RuleLogText(config.Action{MAC: "AA:BB:CC:DD:EE:02", Action: "net use \\\\nas\\share /user:admin " + secret})
+	if !strings.HasPrefix(got, "AA:BB:CC:DD:EE:02 => 自定义命令（") || !strings.HasSuffix(got, "字符）") {
+		t.Errorf("RuleLogText 自定义命令 = %q", got)
+	}
+	if strings.Contains(got, secret) || strings.Contains(got, "net use") {
+		t.Errorf("RuleLogText 不应包含命令内容: %q", got)
+	}
+	// 界面显示文字不受影响（界面本来就能看到并编辑命令）
+	if RuleText(config.Action{MAC: "AA:BB:CC:DD:EE:02", Action: "echo hi"}) != "AA:BB:CC:DD:EE:02  →  echo hi" {
+		t.Errorf("RuleText 不应被脱敏: %q", RuleText(config.Action{MAC: "AA:BB:CC:DD:EE:02", Action: "echo hi"}))
+	}
+}
+
 func TestParsersBounds(t *testing.T) {
 	for _, bad := range []string{"86400001", "99999999999999999999"} {
 		if _, err := ParseMilliseconds(bad); err == nil {

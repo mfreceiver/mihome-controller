@@ -14,7 +14,7 @@
 //	  ]
 //	}
 //
-// 兼容原脚本的扁平格式 {"AABBCCDDEE01": "...", "LocalMacAction": "..."}，读入时自动转换。
+// 兼容扁平的旧格式 {"AABBCCDDEE01": "...", "LocalMacAction": "..."}，读入时自动转换。
 package config
 
 import (
@@ -31,10 +31,11 @@ import (
 	"unicode/utf8"
 
 	"github.com/mfreceiver/mihome-controller/internal/logging"
+	"github.com/mfreceiver/mihome-controller/internal/runner"
 	"github.com/mfreceiver/mihome-controller/internal/wol"
 )
 
-// LocalMAC 是规则里表示「本机任意网卡」的保留值（对应旧版的 LocalMacAction）。
+// LocalMAC 是规则里表示「本机任意网卡」的保留值（对应旧格式的 LocalMacAction）。
 const LocalMAC = "local"
 
 // LockCommand 是内置动作：锁定当前桌面（等价于 Win+L），不需要启动任何子进程。
@@ -52,7 +53,7 @@ const (
 	maxActionRunes = 8000
 )
 
-// DefaultPort 是未配置时的监听端口：沿用原 PowerShell 脚本使用的 7。米家设备实际发到哪个端口并不固定，
+// DefaultPort 是未配置时的监听端口。米家设备实际发到哪个端口并不固定，
 // 收不到时可在「嗅探」页观察后改成 9（WoL 的另一个常用端口）。
 const DefaultPort = 7
 
@@ -96,7 +97,7 @@ func (c *Config) Clone() *Config {
 	return &cp
 }
 
-// Default 返回默认配置：端口 9、去重 1 秒、超时 30 秒、日志保留 30 天，本机网卡 → 锁屏。
+// Default 返回默认配置：端口 7、去重 1 秒、超时 30 秒、日志保留 30 天，本机网卡 → 锁屏。
 func Default() *Config {
 	c, err := finalize(&Config{
 		Port:     DefaultPort,
@@ -563,11 +564,11 @@ func (s *Store) reload(info os.FileInfo, first bool) error {
 	return nil
 }
 
-// describe 把配置摘要写进日志。
+// describe 把配置摘要写进日志。动作只写脱敏摘要（类型与长度）：自定义命令里可能带密码、token 等参数。
 func (s *Store) describe(c *Config) {
 	s.log.Infof("  监听端口 %d  去重 %s  超时 %s  日志保留 %d 天",
 		c.Port, c.Debounce, c.Timeout, c.KeepDays)
 	for _, a := range c.Actions {
-		s.log.Infof("  %s => %s", a.MAC, a.Action)
+		s.log.Infof("  %s => %s", a.MAC, runner.Summary(a.Action))
 	}
 }

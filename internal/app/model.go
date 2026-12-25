@@ -1,4 +1,4 @@
-// Package app 把配置、引擎、开机自启与防火墙整合成界面使用的「模型」；
+// Package app 把配置、引擎、开机自启与端口占用查询整合成界面使用的「模型」；
 // Windows 下还提供托盘窗体界面（ui_windows.go）。
 package app
 
@@ -14,6 +14,7 @@ import (
 	"github.com/mfreceiver/mihome-controller/internal/autostart"
 	"github.com/mfreceiver/mihome-controller/internal/config"
 	"github.com/mfreceiver/mihome-controller/internal/daemon"
+	"github.com/mfreceiver/mihome-controller/internal/runner"
 )
 
 // Autostarter 是「随系统启动」开关的实现（Windows 为当前用户的注册表启动项）。
@@ -318,6 +319,12 @@ func ActionText(action string) string {
 		return "锁屏"
 	}
 	return action
+}
+
+// RuleLogText 返回写进日志的规则摘要：MAC 保留（日志靠它区分规则），动作只给脱敏摘要，
+// 因为自定义命令里可能带密码、token 等参数。
+func RuleLogText(a config.Action) string {
+	return fmt.Sprintf("%s => %s", a.MAC, runner.Summary(a.Action))
 }
 
 // ParsePortText 解析设置页的端口输入，要求 1-65535 的整数。

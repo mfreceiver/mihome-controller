@@ -429,7 +429,8 @@ func (d *Daemon) handle(ctx context.Context, pkt wol.Packet) {
 		}
 		return
 	}
-	d.log.Infof("匹配: %s → %s", key, cmd)
+	// 日志只记录脱敏摘要（动作类型与长度），不写命令本身：命令里可能带密码、token 等参数
+	d.log.Infof("匹配: %s → %s", key, runner.Summary(cmd))
 	e.Kind = EventAction
 	d.emit(e)
 

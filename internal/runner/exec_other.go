@@ -4,6 +4,9 @@ package runner
 
 import "os/exec"
 
+// shellName 是自定义命令的实际执行者，只用于日志里的脱敏摘要。
+const shellName = "sh"
+
 func shellCommand(command string) (string, []string) {
 	return "sh", []string{"-c", command}
 }

@@ -1,12 +1,35 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
+
+// bufLogger 把日志收进内存，供断言。
+type bufLogger struct {
+	mu sync.Mutex
+	b  strings.Builder
+}
+
+func (l *bufLogger) logf(f string, a ...any) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	fmt.Fprintf(&l.b, f+"\n", a...)
+}
+func (l *bufLogger) Infof(f string, a ...any)  { l.logf(f, a...) }
+func (l *bufLogger) Warnf(f string, a ...any)  { l.logf(f, a...) }
+func (l *bufLogger) Errorf(f string, a ...any) { l.logf(f, a...) }
+
+func (l *bufLogger) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
+}
 
 func write(t *testing.T, path, content string) {
 	t.Helper()
@@ -222,6 +245,47 @@ func TestStoreCreatesDefaultAndReloads(t *testing.T) {
 	got = s.Current()
 	if cmd, _ := got.CommandFor("AABBCCDDEE02"); cmd != "echo two" || len(got.Actions) != 1 {
 		t.Fatalf("修正后应重新加载，得到 %v", got.Actions)
+	}
+}
+
+// 动作命令可能带凭据：首次加载、保存、热加载写进日志的配置摘要都不应出现命令内容。
+func TestStoreLogOmitsActions(t *testing.T) {
+	const secret = "S3cr3t-T0ken-9f8e7d6c" // gitleaks:allow 假凭据哨兵，用来断言日志里不出现它
+	path := filepath.Join(t.TempDir(), "c.json")
+	write(t, path, `{"actions": [{"mac": "AA:BB:CC:DD:EE:01", "action": "lock"},
+		{"mac": "AA:BB:CC:DD:EE:02", "action": "net use \\\\nas\\share /user:admin `+secret+`"}]}`)
+	var log bufLogger
+	s := Open(path, &log)
+
+	err := s.Update(func(c *Config) error {
+		c.Actions = append(c.Actions, Action{MAC: "AA:BB:CC:DD:EE:03", Action: "runas /user:admin " + secret})
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	// 外部修改后热加载（保证 mtime 与缓存不同）
+	time.Sleep(10 * time.Millisecond)
+	write(t, path, `{"actions": [{"mac": "AA:BB:CC:DD:EE:04", "action": "sshpass -p `+secret+` ssh admin@host"}]}`)
+	future := time.Now().Add(2 * time.Second)
+	if err := os.Chtimes(path, future, future); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Current(); len(got.Actions) != 1 || got.Actions[0].MAC != "AA:BB:CC:DD:EE:04" {
+		t.Fatalf("外部修改后应重新加载，得到 %v", got.Actions)
+	}
+
+	out := log.String()
+	if strings.Contains(out, secret) {
+		t.Errorf("日志不应包含动作命令内容:\n%s", out)
+	}
+	for _, want := range []string{"AA:BB:CC:DD:EE:01 => 锁屏", "AA:BB:CC:DD:EE:02 => 自定义命令（", "AA:BB:CC:DD:EE:03 => 自定义命令（", "AA:BB:CC:DD:EE:04 => 自定义命令（"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("日志缺少 %q:\n%s", want, out)
+		}
+	}
+	if n := strings.Count(out, "=> "); n != 6 { // 首次加载 2 条 + 保存后 3 条 + 热加载后 1 条
+		t.Errorf("每条规则每次都应有一行摘要，实际 %d 处:\n%s", n, out)
 	}
 }
 

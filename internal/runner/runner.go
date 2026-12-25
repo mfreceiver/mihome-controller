@@ -24,13 +24,15 @@ const (
 // Run 执行一条动作命令，并把过程与结果写入日志。
 //
 //   - command 为 "lock"（不区分大小写）时：Windows 上直接调用 user32!LockWorkStation；其他平台原样交给 shell。
-//   - 其他命令：Windows 上通过 PowerShell 执行（与原脚本的 Invoke-Expression 语义一致），类 Unix 上通过 sh -c。
+//   - 其他命令：Windows 上通过 PowerShell 执行（与在 PowerShell 提示符里直接输入这条命令一致），类 Unix 上通过 sh -c。
 //
 // 命令超过 timeout 未结束会被终止（Windows 上连同它启动的子进程）；stdout/stderr 的尾部会写入日志。
 // 程序正在退出（ctx 已取消）时不再执行新动作。
+//
+// 日志里不会出现命令本身（见 Summary），但会保留命令输出的末尾几行：动作命令不要把密码、token 打印到输出里。
 func Run(ctx context.Context, command string, timeout time.Duration, log logging.Interface) error {
 	if err := ctx.Err(); err != nil {
-		log.Warnf("程序正在退出，跳过动作: %s", describe(command))
+		log.Warnf("程序正在退出，跳过动作: %s", Summary(command))
 		return errors.New("程序退出，动作被中止")
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
@@ -41,7 +43,7 @@ func Run(ctx context.Context, command string, timeout time.Duration, log logging
 	}
 
 	name, args := shellCommand(command)
-	log.Infof("执行命令: %s", command)
+	log.Infof("执行动作: %s", Summary(command))
 	start := time.Now()
 	cmd := exec.CommandContext(ctx, name, args...)
 	hideWindow(cmd)
@@ -78,13 +80,18 @@ func exitCode(err error) int {
 	return -1
 }
 
-// describe 返回适合写进日志的简短命令名。
-func describe(command string) string {
-	command = strings.TrimSpace(command)
-	if r := []rune(command); len(r) > 60 {
-		command = string(r[:60]) + "…"
+// Summary 返回动作的脱敏摘要，用于日志：内置动作显示名称；自定义命令只说明由哪个程序执行、
+// 有多少字符，绝不包含命令内容（命令里可能带密码、token 等参数）。
+func Summary(command string) string {
+	if isBuiltin(command) {
+		return "锁屏"
 	}
-	return command
+	return fmt.Sprintf("自定义命令（%s，%d 字符）", shellName, len([]rune(strings.TrimSpace(command))))
+}
+
+// isBuiltin 判断 command 是否为内置动作（不区分大小写与首尾空白）。
+func isBuiltin(command string) bool {
+	return strings.EqualFold(strings.TrimSpace(command), BuiltinLock)
 }
 
 // tailLines 取输出末尾的若干非空行，并限制单行长度。

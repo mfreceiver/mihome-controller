@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# 构建 mihome-controller（Windows 托盘程序），产物放在 dist/windows/amd64/。
+# 构建 mihome-controller（Windows 托盘程序），产物放在 dist/windows/amd64/：
+#   mihome-controller.exe        主程序
+#   MacActionConfig.example.json 示例配置（程序运行时读写的是 MacActionConfig.json，缺失时自动生成）
+#   README.md
 #
 # 用法：./build.sh
 #
@@ -24,7 +27,14 @@ mkdir -p "$OUT"
 echo "构建 windows/amd64: $OUT/mihome-controller.exe"
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath \
   -ldflags "-s -w -X main.version=${VERSION} -H windowsgui" -o "$OUT/mihome-controller.exe" ./cmd/mihome-controller
-cp MacActionConfig.json README.md "$OUT/"
+cp MacActionConfig.example.json README.md "$OUT/"
+
+# 输出目录里不属于本次构建的旧文件（例如以前构建遗留的 MacActionConfig.json）不会被清理，
+# 打包发布时不要附带，以免把本机配置一起发出去。
+while IFS= read -r stale; do
+  echo "提示：$stale 不是本次构建的产物，打包发布时不要附带" >&2
+done < <(find "$OUT" -maxdepth 1 -type f \
+  ! -name mihome-controller.exe ! -name MacActionConfig.example.json ! -name README.md | sort)
 
 echo
 echo "完成。产物："

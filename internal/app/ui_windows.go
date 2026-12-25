@@ -370,11 +370,11 @@ const helpText = `使用方法
 
 常见问题
 
-  · 状态栏提示「端口 N 被 xxx (PID n) 占用」：说明另一个程序已经监听了这个端口（常见的是原来的 MI-Controller.ps1 脚本还在运行，
+  · 状态栏提示「端口 N 被 xxx (PID n) 占用」：说明另一个程序已经监听了这个端口（常见的有仍在运行的旧 WoL 脚本如 MI-Controller.ps1，
     或者 Windows 的「简单 TCP/IP 服务」）。在任务管理器里结束它，或在「设置」页换一个端口；程序会每几秒自动重试。
   · 收不到广播：米家设备必须与本电脑在同一网段（无线路由器的访客网络、AP 隔离、VLAN 都会导致收不到）；
     Windows 首次监听时会弹出「允许访问」提示，需要点「允许」；如果电脑有多块网卡，确认与米家设备在同一网段的那块已连接。
-  · 米家设备发出的唤醒包用哪个 UDP 端口并不固定：进入「嗅探」页看来源端口；默认监听 7（与原 PowerShell 脚本相同），一直收不到可在「设置」页改成 9 再试。
+  · 米家设备发出的唤醒包用哪个 UDP 端口并不固定：进入「嗅探」页看来源端口；默认监听 7，一直收不到可在「设置」页改成 9 再试。
   · 锁屏只对当前登录的桌面会话生效，程序必须运行在需要锁屏的那个 Windows 账户下。`
 
 // ---------------------------------------------------------------- 窗口状态
@@ -606,7 +606,8 @@ func (u *ui) saveRule() {
 	// 先用新快照刷新列表，再按 MAC 定位刚保存的规则
 	u.refreshRules(rule.Key())
 	u.editing = u.ruleList.CurrentIndex()
-	u.d.Logger().Infof("已保存规则: %s", RuleText(rule))
+	// 日志只写脱敏摘要：自定义命令里可能带密码、token 等参数
+	u.d.Logger().Infof("已保存规则: %s", RuleLogText(rule))
 }
 
 func (u *ui) deleteRule() {
@@ -735,7 +736,7 @@ func (u *ui) bindFailed(port int) {
 		_ = u.ni.ShowWarning(windowTitle, msg)
 	}
 	if strings.Contains(strings.ToLower(owner), "powershell") {
-		u.d.Logger().Infof("提示：占用端口的是 PowerShell，可能是原来的 MI-Controller.ps1 脚本还在运行；在任务管理器中结束它，或在「设置」页换一个端口")
+		u.d.Logger().Infof("提示：占用端口的是 PowerShell，可能是仍在运行的 WoL 脚本（如 MI-Controller.ps1）；在任务管理器中结束它，或在「设置」页换一个端口")
 	}
 }
 

@@ -294,6 +294,37 @@ func TestDaemonExecutesAndDebounces(t *testing.T) {
 	}
 }
 
+// 动作命令可能带凭据：日志只记录「哪个 MAC → 什么类型的动作」，不出现命令内容。
+func TestDaemonLogOmitsCommand(t *testing.T) {
+	const secret = "S3cr3t-T0ken-9f8e7d6c" // gitleaks:allow 假凭据哨兵，用来断言日志里不出现它
+	port := freeUDPPort(t)
+	h := startDaemon(t, 0, func(marker string) string {
+		return ruleConfig(port, targetMAC, command(marker)+" # "+secret)
+	})
+	h.waitReady(t, port)
+
+	sendTo(t, port, magicPacket(targetMAC))
+	h.next(t, EventDone, "未收到动作完成事件")
+	if n := countX(h.marker); n != 1 {
+		t.Fatalf("动作应执行 1 次，实际 %d 次", n)
+	}
+
+	logs, err := os.ReadFile(filepath.Join(h.dir, time.Now().Format("2006-01-02")+".log"))
+	if err != nil {
+		t.Fatalf("读取日志失败: %v", err)
+	}
+	s := string(logs)
+	if strings.Contains(s, secret) {
+		t.Errorf("日志不应包含命令内容:\n%s", s)
+	}
+	key := wol.FormatMAC(mustMAC(targetMAC))
+	for _, want := range []string{"匹配: " + key + " → 自定义命令（", "执行动作: 自定义命令（", "命令完成"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("日志缺少 %q:\n%s", want, s)
+		}
+	}
+}
+
 func TestDaemonLegacyConfigAndPortOverride(t *testing.T) {
 	port := freeUDPPort(t)
 	// 旧版扁平配置 + 命令行端口覆盖（配置里没有端口字段）

@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"syscall"
 
 	"github.com/mfreceiver/mihome-controller/internal/logging"
@@ -20,7 +19,7 @@ var (
 // runBuiltin 处理内置动作；command 不是内置动作时返回 handled=false。
 // 守护进程运行在已登录用户的交互式会话中，因此 LockWorkStation 能作用于当前桌面。
 func runBuiltin(ctx context.Context, command string, log logging.Interface) (handled bool, err error) {
-	if !strings.EqualFold(strings.TrimSpace(command), BuiltinLock) {
+	if !isBuiltin(command) {
 		return false, nil
 	}
 	if err := ctx.Err(); err != nil {

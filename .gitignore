@@ -1,4 +1,9 @@
-/dist/
-/Log/
+# 构建产物
+dist/
 *.exe
+
+# 运行时在程序目录生成的配置与日志（示例配置 MacActionConfig.example.json 是被跟踪的）
+MacActionConfig.json
 MacActionConfig.local.json
+Log/
+*.log
